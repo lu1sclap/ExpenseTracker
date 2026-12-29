@@ -34,7 +34,7 @@ ExpenseTracker/
 │   └── workflows/
 │       └── dotnet.yml                  # GitHub Actions CI（自動跑 dotnet test + Docker Build）
 ├── ExpenseTracker.Api/
-│   ├── BackgroundJobs/                 # 非同步報表匯出背景任務模組
+│   ├── Models/                 # 非同步報表匯出背景任務模組
 │   │   ├── ReportExportBackgroundService.cs # BackgroundService 消費者（產生 UTF-8 BOM CSV）
 │   │   ├── ReportExportModels.cs       # 任務與狀態模型定義
 │   │   └── ReportExportQueue.cs        # BoundedChannel<T> 任務佇列
