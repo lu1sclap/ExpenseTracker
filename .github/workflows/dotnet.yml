@@ -1,0 +1,29 @@
+name: .NET 8 CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. 檢出程式碼 (Checkout)
+        uses: actions/checkout@v4
+
+      - name: 2. 安裝 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: 3. 還原套件 (Restore)
+        run: dotnet restore ExpenseTracker.Tests/ExpenseTracker.Tests.csproj
+
+      - name: 4. 建置與執行單元測試 (Test)
+        run: dotnet test ExpenseTracker.Tests/ExpenseTracker.Tests.csproj --no-restore --verbosity normal
+
+      - name: 5. 驗證 Docker 映像檔建置 (Docker Build)
+        run: docker build -t expensetracker-api:ci ./ExpenseTracker.Api
