@@ -6,9 +6,24 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Serilog;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using System.Text.Json;
+using ExpenseTracker.Api.BackgroundJobs;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, configuration) =>
+    configuration.ReadFrom.Configuration(context.Configuration));
+
+var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection")!;
+var redisConnection = builder.Configuration.GetConnectionString("Redis")!;
+
+builder.Services.AddHealthChecks()
+    .AddSqlServer(sqlConnection, name: "sqlserver", tags: new[] { "db", "sql" })
+    .AddRedis(redisConnection, name: "redis", tags: new[] { "cache", "redis" });
 
 // 修改原本的 AddSwaggerGen()，加入 Bearer Token 設定（讓 Swagger 出現 Authorize 按鈕）
 builder.Services.AddSwaggerGen(options =>
@@ -83,9 +98,40 @@ builder.Services.AddStackExchangeRedisCache(options =>
     options.InstanceName = "ExpenseTracker_"; // 自動在每個 Key 前面加上前綴，避免與其他專案撞名
 });
 
-
+builder.Services.AddSingleton<ReportExportQueue>();
+builder.Services.AddHostedService<ReportExportBackgroundService>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    dbContext.Database.Migrate();
+}
+
+app.UseSerilogRequestLogging();
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    ResponseWriter = async (context, report) =>
+    {
+        context.Response.ContentType = "application/json";
+        var result = JsonSerializer.Serialize(new
+        {
+            status = report.Status.ToString(),
+            totalDuration = report.TotalDuration.TotalMilliseconds + " ms",
+            checks = report.Entries.Select(e => new
+            {
+                name = e.Key,
+                status = e.Value.Status.ToString(),
+                description = e.Value.Description,
+                duration = e.Value.Duration.TotalMilliseconds + " ms"
+            })
+        });
+        await context.Response.WriteAsync(result);
+    }
+});
+
 app.UseMiddleware<RequestLoggingMiddleware>();
 
 

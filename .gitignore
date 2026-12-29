@@ -1,0 +1,8 @@
+# Visual Studio 快取與使用者設定
+.vs/
+*.user
+*.suo
+
+# 編譯產出檔
+bin/
+obj/
